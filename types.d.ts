@@ -6,6 +6,7 @@ export type PerformanceStatsData = {
     shutter?: number;
     framesDropped?: number;
     usedCpu: number;
+    /** MB. Android: resident set size (/proc/self/statm). iOS: phys_footprint. */
     usedRam: number;
     /**
      * @namespace Android
