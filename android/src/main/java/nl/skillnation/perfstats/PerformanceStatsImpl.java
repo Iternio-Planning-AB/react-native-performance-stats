@@ -103,11 +103,22 @@ public class PerformanceStatsImpl {
 
     // NOTE: may not be exactly the same as seen in Profiler, as graphics can't be retrieved.
     // Read here: https://developer.android.com/reference/android/os/Debug#getMemoryInfo(android.os.Debug.MemoryInfo)
-    private double getUsedRam() {
-        Debug.MemoryInfo memoryInfo = new Debug.MemoryInfo();
-        Debug.getMemoryInfo(memoryInfo);
+    // Resident set size in KB from /proc/self/statm. Debug.getMemoryInfo() (PSS) parses every line of
+    // /proc/self/smaps, ~20 ms of CPU on the native modules thread per call while the kernel walks the
+    // page tables; once a second that was as much CPU as the whole JS thread while driving.
+    private static final long PAGE_SIZE_KB = Os.sysconf(OsConstants._SC_PAGESIZE) / 1024;
 
-        return memoryInfo.getTotalPss();
+    private double getUsedRam() {
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/statm"))) {
+            String line = reader.readLine();
+            if (line == null) {
+                return 0;
+            }
+            String[] fields = line.split(" ");
+            return fields.length > 1 ? Long.parseLong(fields[1]) * PAGE_SIZE_KB : 0;
+        } catch (IOException | NumberFormatException e) {
+            return 0;
+        }
     }
 
     public WritableMap getPerThreadCPUUsage() {
